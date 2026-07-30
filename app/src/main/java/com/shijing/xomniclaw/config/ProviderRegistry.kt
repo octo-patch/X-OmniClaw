@@ -124,8 +124,8 @@ object ProviderRegistry {
     /** OmniClaw auth-profiles-UpqQjKB-.js:2058 */
     private const val BYTEPLUS_BASE_URL = "https://ark.ap-southeast.bytepluses.com/api/v3"
 
-    /** MiniMax OpenAI-compatible API */
-    private const val MINIMAX_BASE_URL = "https://api.minimaxi.com/v1"
+    /** MiniMax OpenAI-compatible API — global endpoint (China: https://api.minimaxi.com/v1) */
+    private const val MINIMAX_BASE_URL = "https://api.minimax.io/v1"
     /** mimimax.cn 中转图像理解接口（/v1/images/understand） */
     private const val MIMIMAX_RELAY_BASE_URL = "https://mimimax.cn/v1"
 
@@ -356,17 +356,25 @@ object ProviderRegistry {
         keyHint = "MiniMax API Key (sk-cp-...)",
         envVarName = "MINIMAX_API_KEY",
         tutorialSteps = listOf(
-            "打开 platform.minimaxi.com",
+            "打开 platform.minimax.io",
             "登录或注册账号",
             "进入 API Keys 页面",
             "创建并复制 API Key"
         ),
-        tutorialUrl = "https://platform.minimaxi.com/",
+        tutorialUrl = "https://platform.minimax.io/",
         presetModels = listOf(
             PresetModel(
-                id = "MiniMax-M2.5",
-                name = "MiniMax M2.5",
-                contextWindow = 1048576,
+                id = "MiniMax-M3",
+                name = "MiniMax M3",
+                contextWindow = 1000000,
+                maxTokens = 16384,
+                reasoning = true,
+                input = listOf("text", "image", "video")
+            ),
+            PresetModel(
+                id = "MiniMax-M2.7",
+                name = "MiniMax M2.7",
+                contextWindow = 204800,
                 maxTokens = 16384,
                 reasoning = true,
                 input = listOf("text")
