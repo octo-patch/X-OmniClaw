@@ -102,8 +102,8 @@ class DualTrackDecisionEngine(private val context: Context) {
         private const val PREWARM_MIN_INTERVAL_MS = 1_200L
         private const val AVOID_RADIUS_PX = 76
         private const val SCREENSHOT_JPEG_QUALITY = 86
-        /** 与 `xomniclaw.json.default.txt` 中 vlm 默认模型 id 对齐 */
-        private const val DEFAULT_VLM_MODEL_ID = "MiniMax-M2.7-highspeed"
+        /** Official MiniMax VLM default. */
+        private const val DEFAULT_VLM_MODEL_ID = "MiniMax-M3"
         private val JSON_BLOCK_RE = Regex("\\{[\\s\\S]*?\\}")
     }
 

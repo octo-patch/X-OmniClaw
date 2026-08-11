@@ -38,9 +38,9 @@ class ConfigLoader(private val context: Context) {
 
         private const val DEFAULT_STT_ENDPOINT = "https://api.siliconflow.cn/v1/audio/transcriptions"
         private const val DEFAULT_STT_MODEL_ID = "FunAudioLLM/SenseVoiceSmall"
-        /** 与内置 `xomniclaw.json.default.txt` 中 `models.providers.vlm` 默认保持一致 */
-        private const val DEFAULT_VLM_ENDPOINT = "https://mimimax.cn/v1"
-        private const val DEFAULT_VLM_MODEL_ID = "MiniMax-M2.7-highspeed"
+        /** Official MiniMax global OpenAI-compatible VLM defaults. */
+        private const val DEFAULT_VLM_ENDPOINT = "https://api.minimax.io/v1"
+        private const val DEFAULT_VLM_MODEL_ID = "MiniMax-M3"
     }
 
     private val configDir = File("/sdcard/.xomniclaw")
@@ -309,7 +309,7 @@ class ConfigLoader(private val context: Context) {
             val composedKey = when {
                 vlmApiKey.isNotBlank() -> vlmApiKey
                 appId.isNotBlank() && secret.isNotBlank() -> "$appId:$secret"
-                else -> merged["mimimax"]?.apiKey.orEmpty()
+                else -> merged["minimax"]?.apiKey.orEmpty()
             }
             val ref = legacyVision.optString("vlmModelRef").trim()
             val mv = legacyVision.optString("vlmModelVision").trim()
@@ -342,8 +342,15 @@ class ConfigLoader(private val context: Context) {
                         id = effModelId,
                         name = existingVlm?.models?.firstOrNull()?.name?.takeIf { it.isNotBlank() }
                             ?: effModelId,
-                        contextWindow = existingVlm?.models?.firstOrNull()?.contextWindow ?: 32768,
-                        maxTokens = existingVlm?.models?.firstOrNull()?.maxTokens ?: 65536
+                        reasoning = existingVlm?.models?.firstOrNull()?.reasoning ?: true,
+                        input = existingVlm?.models?.firstOrNull()?.input
+                            ?: listOf("text", "image", "video"),
+                        contextWindow = existingVlm?.models?.firstOrNull()?.contextWindow ?: 1000000,
+                        maxTokens = existingVlm?.models?.firstOrNull()?.maxTokens ?: 16384,
+                        compat = existingVlm?.models?.firstOrNull()?.compat ?: ModelCompatConfig(
+                            maxTokensField = "max_completion_tokens",
+                            thinkingFormat = ThinkingFormat.MINIMAX_ADAPTIVE
+                        )
                     )
                 )
             )
@@ -433,7 +440,9 @@ class ConfigLoader(private val context: Context) {
                 input = c.optDouble("input", 0.0),
                 output = c.optDouble("output", 0.0),
                 cacheRead = c.optDouble("cacheRead", 0.0),
-                cacheWrite = c.optDouble("cacheWrite", 0.0)
+                cacheWrite = if (c.has("cacheWrite") && !c.isNull("cacheWrite")) {
+                    c.optDouble("cacheWrite", 0.0)
+                } else null
             )
         }
 
@@ -990,9 +999,31 @@ class ConfigLoader(private val context: Context) {
                     mObj.put("id", md.id)
                     mObj.put("name", md.name)
                     mObj.put("reasoning", md.reasoning)
+                    mObj.put("input", JSONArray(md.input))
                     mObj.put("contextWindow", md.contextWindow)
                     mObj.put("maxTokens", md.maxTokens)
                     md.api?.let { mObj.put("api", it) }
+                    md.cost?.let { cost ->
+                        mObj.put("cost", JSONObject().apply {
+                            put("input", cost.input)
+                            put("output", cost.output)
+                            put("cacheRead", cost.cacheRead)
+                            put("cacheWrite", cost.cacheWrite ?: JSONObject.NULL)
+                        })
+                    }
+                    md.headers?.let { h -> mObj.put("headers", JSONObject(h)) }
+                    md.compat?.let { compat ->
+                        mObj.put("compat", JSONObject().apply {
+                            compat.supportsStore?.let { put("supportsStore", it) }
+                            compat.supportsReasoningEffort?.let { put("supportsReasoningEffort", it) }
+                            compat.maxTokensField?.let { put("maxTokensField", it) }
+                            compat.thinkingFormat?.let { put("thinkingFormat", it) }
+                            compat.requiresToolResultName?.let { put("requiresToolResultName", it) }
+                            compat.requiresAssistantAfterToolResult?.let {
+                                put("requiresAssistantAfterToolResult", it)
+                            }
+                        })
+                    }
                     modelsArr.put(mObj)
                 }
                 pObj.put("models", modelsArr)

@@ -75,7 +75,11 @@ data class PresetModel(
     /** 是否支持推理 */
     val reasoning: Boolean = false,
     /** 输入类型 */
-    val input: List<String> = listOf("text")
+    val input: List<String> = listOf("text"),
+    /** Per-million-token pricing metadata */
+    val cost: CostConfig? = null,
+    /** Provider-specific request compatibility */
+    val compat: ModelCompatConfig? = null
 )
 
 /**
@@ -124,10 +128,11 @@ object ProviderRegistry {
     /** OmniClaw auth-profiles-UpqQjKB-.js:2058 */
     private const val BYTEPLUS_BASE_URL = "https://ark.ap-southeast.bytepluses.com/api/v3"
 
-    /** MiniMax OpenAI-compatible API — global endpoint (China: https://api.minimaxi.com/v1) */
-    private const val MINIMAX_BASE_URL = "https://api.minimax.io/v1"
-    /** mimimax.cn 中转图像理解接口（/v1/images/understand） */
-    private const val MIMIMAX_RELAY_BASE_URL = "https://mimimax.cn/v1"
+    /** MiniMax global and China endpoints for both supported compatibility modes. */
+    private const val MINIMAX_OPENAI_BASE_URL = "https://api.minimax.io/v1"
+    private const val MINIMAX_ANTHROPIC_BASE_URL = "https://api.minimax.io/anthropic"
+    private const val MINIMAX_CN_OPENAI_BASE_URL = "https://api.minimaxi.com/v1"
+    private const val MINIMAX_CN_ANTHROPIC_BASE_URL = "https://api.minimaxi.com/anthropic"
 
     // ========== Provider Definitions ==========
 
@@ -349,19 +354,23 @@ object ProviderRegistry {
     val MINIMAX = ProviderDefinition(
         id = "minimax",
         name = "MiniMax",
-        description = "MiniMax 大模型 (OpenAI 兼容)",
-        baseUrl = MINIMAX_BASE_URL,
+        description = "MiniMax models with OpenAI and Anthropic compatibility",
+        baseUrl = MINIMAX_OPENAI_BASE_URL,
         api = ModelApi.OPENAI_COMPLETIONS,
         keyRequired = true,
         keyHint = "MiniMax API Key (sk-cp-...)",
         envVarName = "MINIMAX_API_KEY",
         tutorialSteps = listOf(
-            "打开 platform.minimax.io",
-            "登录或注册账号",
-            "进入 API Keys 页面",
-            "创建并复制 API Key"
+            "Create an API key at platform.minimax.io",
+            "Global OpenAI-compatible endpoint: $MINIMAX_OPENAI_BASE_URL",
+            "Global Anthropic-compatible endpoint: $MINIMAX_ANTHROPIC_BASE_URL",
+            "China OpenAI-compatible endpoint: $MINIMAX_CN_OPENAI_BASE_URL",
+            "China Anthropic-compatible endpoint: $MINIMAX_CN_ANTHROPIC_BASE_URL",
+            "Global documentation: https://platform.minimax.io/docs",
+            "China documentation: https://platform.minimaxi.com/docs",
+            "Use Advanced settings to change the endpoint and API type"
         ),
-        tutorialUrl = "https://platform.minimax.io/",
+        tutorialUrl = "https://platform.minimax.io/docs/api-reference/api-overview",
         presetModels = listOf(
             PresetModel(
                 id = "MiniMax-M3",
@@ -369,7 +378,17 @@ object ProviderRegistry {
                 contextWindow = 1000000,
                 maxTokens = 16384,
                 reasoning = true,
-                input = listOf("text", "image", "video")
+                input = listOf("text", "image", "video"),
+                cost = CostConfig(
+                    input = 0.6,
+                    output = 2.4,
+                    cacheRead = 0.12,
+                    cacheWrite = null
+                ),
+                compat = ModelCompatConfig(
+                    maxTokensField = "max_completion_tokens",
+                    thinkingFormat = ThinkingFormat.MINIMAX_ADAPTIVE
+                )
             ),
             PresetModel(
                 id = "MiniMax-M2.7",
@@ -377,41 +396,21 @@ object ProviderRegistry {
                 contextWindow = 204800,
                 maxTokens = 16384,
                 reasoning = true,
-                input = listOf("text")
+                input = listOf("text"),
+                cost = CostConfig(
+                    input = 0.3,
+                    output = 1.2,
+                    cacheRead = 0.06,
+                    cacheWrite = 0.375
+                ),
+                compat = ModelCompatConfig(
+                    maxTokensField = "max_completion_tokens",
+                    thinkingFormat = ThinkingFormat.MINIMAX_ALWAYS_ON
+                )
             )
         ),
         group = ProviderGroup.MORE,
         order = 145
-    )
-
-    val MIMIMAX = ProviderDefinition(
-        id = "mimimax",
-        name = "mimimax.cn (中转图像)",
-        description = "mimimax.cn 中转接口（images/understand）",
-        baseUrl = MIMIMAX_RELAY_BASE_URL,
-        api = ModelApi.MINIMAX_IMAGES_UNDERSTAND,
-        keyRequired = true,
-        keyHint = "mimimax.cn API Key",
-        envVarName = "MIMIMAX_API_KEY",
-        tutorialSteps = listOf(
-            "确认中转地址为 mimimax.cn",
-            "获取中转 API Key",
-            "在 VLM 配置中选择 mimimax provider",
-            "模型建议使用 minimax/vision"
-        ),
-        tutorialUrl = "",
-        presetModels = listOf(
-            PresetModel(
-                id = "MiniMax-M2.7-highspeed",
-                name = "MiniMax M2.7 Highspeed (Relay Default)",
-                contextWindow = 32768,
-                maxTokens = 4096,
-                reasoning = false,
-                input = listOf("text", "image")
-            )
-        ),
-        group = ProviderGroup.MORE,
-        order = 146
     )
 
     /** 未纳入 [ALL]，仅按需引用 */
@@ -450,7 +449,7 @@ object ProviderRegistry {
     /** 所有已注册 Provider，按 order 排序 */
     val ALL: List<ProviderDefinition> = listOf(
         OPENROUTER, ANTHROPIC, OPENAI, OLLAMA,
-        MOONSHOT, MINIMAX, MIMIMAX
+        MOONSHOT, MINIMAX
     ).sortedBy { it.order }
 
     /** 按 ID 查找 Provider */
@@ -508,8 +507,10 @@ object ProviderRegistry {
                 name = preset.name,
                 reasoning = preset.reasoning,
                 input = preset.input,
+                cost = preset.cost,
                 contextWindow = preset.contextWindow,
-                maxTokens = preset.maxTokens
+                maxTokens = preset.maxTokens,
+                compat = preset.compat
             )
         }
 

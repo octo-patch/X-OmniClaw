@@ -291,7 +291,7 @@ X-OmniClaw 围绕感知、记忆与行动三个模块组织系统能力，支撑
 | `anthropic` | `claude-opus-4` |
 | `openai` | `gpt-4.1` |
 | `moonshot` | `kimi-k2.5` |
-| `minimax` | `MiniMax-M2.5` |
+| `minimax` | `MiniMax-M3` |
 | `ollama` | 无固定 ID（`/api/tags`） |
 
 ### 配置文件参考：Agent 主模型

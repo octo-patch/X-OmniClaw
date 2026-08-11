@@ -129,7 +129,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="10dp"
                     android:hint="VLM API Key（可选）"
-                    app:helperText="保存到 models.providers.vlm.apiKey；留空则沿用已有 vlm 或 mimimax 密钥"
+                    app:helperText="Saved to models.providers.vlm.apiKey; leave blank to reuse the existing VLM or MiniMax key"
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
 
                     <com.google.android.material.textfield.TextInputEditText

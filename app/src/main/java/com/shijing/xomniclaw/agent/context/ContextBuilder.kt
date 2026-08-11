@@ -43,7 +43,7 @@ import java.util.Locale
  * 13. ⏸️ Voice (TTS) - Voice output (not needed yet)
  * 14. ✅ Group Chat / Subagent Context - Extra context (supports extraSystemPrompt)
  * 15. ⏸️ Reactions Guidance - Reactions guide (not needed for Android App)
- * 16. ✅ Reasoning Format - Reasoning markers (<think>/<final> tags when needed)
+ * 16. Reasoning Format - Native provider reasoning fields
  * 17. ✅ Project Context - Bootstrap files (AGENTS, MEMORY, user-profile 等)
  * 18. ✅ Runtime - Runtime information
  */
@@ -627,35 +627,27 @@ Self-check rule: Before any new observation/action, first compare the current UI
      * 18. Reasoning Format Section
      */
     private fun buildReasoningFormatSection(): String {
-        // Aligned with OmniClaw 2026.3.11: isReasoningTagProvider()
-        // Only providers that need explicit <think>/<final> tags in the text stream
-        // (because they lack native API reasoning fields).
-        val model = try {
-            configLoader?.loadOmniClawConfig()?.resolveDefaultModel() ?: ""
-        } catch (_: Exception) { "" }
-        val provider = model.substringBefore("/", "").trim().lowercase()
-
-        // 需要显式 <think>/<final> 标签的 provider（当前仅保留 minimax 系）。
-        val needsReasoningTags = provider.contains("minimax")
-
-        return if (needsReasoningTags) {
-            """
-## Reasoning Format
-ALL internal reasoning MUST be inside <think>...</think>. Do not output any analysis outside it. Format every reply as <think>...</think> then <final>...</final>, with no other text. Only text inside <final> is shown to the user. Example: <think>Short internal reasoning.</think><final>User-visible reply.</final>
-            """.trimIndent()
-        } else {
-            // For native reasoning providers (Anthropic, OpenAI, OpenRouter, etc.), no special format needed
-            ""
-        }
+        // Built-in reasoning models use native request and response fields.
+        return ""
     }
 
     /**
      * 19. Runtime Section
      */
     private fun buildRuntimeSection(userGoal: String, packageName: String, testMode: String): String {
-        val model = try {
-            configLoader?.loadOmniClawConfig()?.resolveDefaultModel() ?: "unknown"
-        } catch (_: Exception) { "unknown" }
+        val config = try {
+            configLoader?.loadOmniClawConfig()
+        } catch (_: Exception) { null }
+        val model = config?.resolveDefaultModel() ?: "unknown"
+        val modelId = model.substringAfter("/", model)
+        val thinkingMode = when {
+            modelId.equals("MiniMax-M2.7", ignoreCase = true) -> "always_on"
+            modelId.equals("MiniMax-M3", ignoreCase = true) -> {
+                if (config?.thinking?.enabled == false) "disabled" else "adaptive"
+            }
+            config?.thinking?.enabled == false -> "disabled"
+            else -> "adaptive"
+        }
         val channel = channelManager.getRuntimeChannelInfo().lines()
             .firstOrNull { it.startsWith("channel:") }?.substringAfter(":")?.trim() ?: "android"
 
@@ -663,7 +655,7 @@ ALL internal reasoning MUST be inside <think>...</think>. Do not output any anal
             "agent=OmniClaw",
             "model=$model",
             "channel=$channel",
-            "thinking=adaptive"
+            "thinking=$thinkingMode"
         ).joinToString(" | ")
 
         return "## Runtime\nRuntime: $runtimeLine"

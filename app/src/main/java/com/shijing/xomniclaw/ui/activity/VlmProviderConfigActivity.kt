@@ -5,9 +5,11 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.shijing.xomniclaw.config.ConfigLoader
 import com.shijing.xomniclaw.config.ModelApi
+import com.shijing.xomniclaw.config.ModelCompatConfig
 import com.shijing.xomniclaw.config.ModelDefinition
 import com.shijing.xomniclaw.config.ModelsConfig
 import com.shijing.xomniclaw.config.ProviderConfig
+import com.shijing.xomniclaw.config.ThinkingFormat
 import com.shijing.xomniclaw.config.VisionConfig
 import com.shijing.xomniclaw.databinding.ActivityVlmProviderConfigBinding
 
@@ -17,9 +19,9 @@ import com.shijing.xomniclaw.databinding.ActivityVlmProviderConfigBinding
 class VlmProviderConfigActivity : AppCompatActivity() {
     companion object {
         private const val VLM_PROVIDER_ID = "vlm"
-        /** 与内置 `xomniclaw.json.default.txt` 中 vlm.baseUrl 对齐 */
-        private const val DEFAULT_VLM_BASE_URL = "https://mimimax.cn/v1"
-        private const val DEFAULT_VLM_MODEL = "MiniMax-M2.7-highspeed"
+        /** Official MiniMax global OpenAI-compatible endpoint. */
+        private const val DEFAULT_VLM_BASE_URL = "https://api.minimax.io/v1"
+        private const val DEFAULT_VLM_MODEL = "MiniMax-M3"
     }
 
     private lateinit var binding: ActivityVlmProviderConfigBinding
@@ -90,8 +92,8 @@ class VlmProviderConfigActivity : AppCompatActivity() {
                 providers[VLM_PROVIDER_ID] = synced
             } else {
                 val existing = providers[VLM_PROVIDER_ID]
-                // 用户显式填写优先；留空则继承已有 vlm 或主推理线路 mimimax（与默认捆绑示例一致）
-                val fallbackKey = existing?.apiKey ?: config.resolveProviders()["mimimax"]?.apiKey
+                // Prefer an explicit key, then reuse the existing VLM or MiniMax key.
+                val fallbackKey = existing?.apiKey ?: config.resolveProviders()["minimax"]?.apiKey
                 val resolvedApiKey = apiKeyInput.ifBlank { fallbackKey }
                 val rawBaseUrl = if (urlInput.isBlank()) existing?.baseUrl ?: DEFAULT_VLM_BASE_URL else urlInput
                 val resolvedBaseUrl = normalizeMimimaxBaseUrl(rawBaseUrl)
@@ -99,13 +101,7 @@ class VlmProviderConfigActivity : AppCompatActivity() {
                     baseUrl = resolvedBaseUrl,
                     previousApi = existing?.api
                 )
-                val defaultModelId = if (resolvedApi == ModelApi.MINIMAX_IMAGES_UNDERSTAND) {
-                    // mimimax 默认模型按用户要求使用聊天高速度模型；
-                    // 真正请求 /images/understand 时会在 ApiAdapter 层自动改写为 minimax/vision。
-                    "MiniMax-M2.7-highspeed"
-                } else {
-                    DEFAULT_VLM_MODEL
-                }
+                val defaultModelId = DEFAULT_VLM_MODEL
                 // 单一模型 ID：与运行时 DualTrack / LocalVoiceVisionHub 使用的 models[0].id 一致。
                 val rawModel = when {
                     modelRefInput.contains("/") -> modelRefInput.substringAfter("/")
@@ -128,8 +124,14 @@ class VlmProviderConfigActivity : AppCompatActivity() {
                         ModelDefinition(
                             id = normalizedModelId,
                             name = normalizedModelId,
-                            contextWindow = 32768,
-                            maxTokens = 65536
+                            reasoning = true,
+                            input = listOf("text", "image", "video"),
+                            contextWindow = 1000000,
+                            maxTokens = 16384,
+                            compat = ModelCompatConfig(
+                                maxTokensField = "max_completion_tokens",
+                                thinkingFormat = ThinkingFormat.MINIMAX_ADAPTIVE
+                            )
                         )
                     )
                 )

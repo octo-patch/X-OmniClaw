@@ -258,8 +258,15 @@ object ApiAdapter {
             json.put("tools", anthropicTools)
         }
 
-        // Extended Thinking support
-        if (reasoningEnabled && model.reasoning) {
+        val miniMaxThinking = resolveMiniMaxThinkingDirective(
+            model.compat?.thinkingFormat,
+            reasoningEnabled
+        )
+        if (miniMaxThinking != null) {
+            miniMaxThinking.type?.let { type ->
+                json.put("thinking", JSONObject().put("type", type))
+            }
+        } else if (reasoningEnabled && model.reasoning) {
             json.put("thinking", JSONObject().apply {
                 put("type", "enabled")
                 put("budget_tokens", 10000)
@@ -397,7 +404,10 @@ object ApiAdapter {
         val choice = choices.getJSONObject(0)
         val message = choice.getJSONObject("message")
         val rawContent = if (message.isNull("content")) null else message.optString("content")
-        val reasoningContent = message.optString("reasoningContent", null)
+        val reasoningContent = message.optString(
+            "reasoning_content",
+            message.optString("reasoningContent", null)
+        )
 
         // 优先解析标准 tool_calls（如果模型返回了结构化格式）
         var toolCalls: List<ToolCall>? = null
@@ -761,8 +771,18 @@ object ApiAdapter {
             json.put("tools", openaiTools)
         }
 
-        // Reasoning support (OpenAI o1/o3 models)
-        if (reasoningEnabled && model.reasoning) {
+        val miniMaxThinking = resolveMiniMaxThinkingDirective(
+            model.compat?.thinkingFormat,
+            reasoningEnabled
+        )
+        if (miniMaxThinking != null) {
+            miniMaxThinking.type?.let { type ->
+                json.put("thinking", JSONObject().put("type", type))
+            }
+            if (miniMaxThinking.splitReasoning) {
+                json.put("reasoning_split", true)
+            }
+        } else if (reasoningEnabled && model.reasoning) {
             if (model.compat?.supportsReasoningEffort == true) {
                 json.put("reasoning_effort", "medium")
             }
@@ -806,13 +826,15 @@ object ApiAdapter {
     }
 
     /**
-     * OpenRouter 图像输入要求使用 data URL（如 data:image/jpeg;base64,...）。
-     * 其他 OpenAI 兼容链路沿用历史行为（纯 base64）以避免兼容性回归。
+     * Providers that follow the standard image_url shape require a data URL.
+     * Other compatibility paths keep the historical raw-base64 behavior.
      */
     private fun formatOpenAIImageUrl(image: String, provider: ProviderConfig?): String {
         val base = provider?.baseUrl?.trim()?.lowercase().orEmpty()
-        val isOpenRouter = base.contains("openrouter.ai")
-        return if (isOpenRouter) {
+        val requiresDataUrl = base.contains("openrouter.ai") ||
+            base.contains("api.minimax.io") ||
+            base.contains("api.minimaxi.com")
+        return if (requiresDataUrl) {
             ensureJpegDataUrl(image)
         } else {
             stripImageDataUrlPrefix(image)
@@ -890,6 +912,10 @@ object ApiAdapter {
         val message = choice.getJSONObject("message")
 
         val content = if (message.isNull("content")) null else message.optString("content")
+        val reasoningContent = message.optString(
+            "reasoning_content",
+            message.optString("reasoningContent", null)
+        )
         val toolCallsArray = message.optJSONArray("tool_calls")
         val toolCalls = if (toolCallsArray != null) {
             mutableListOf<ToolCall>().apply {
@@ -918,6 +944,7 @@ object ApiAdapter {
         return ParsedResponse(
             content = content,
             toolCalls = toolCalls,
+            thinkingContent = reasoningContent?.takeIf { it.isNotBlank() },
             usage = usage,
             finishReason = choice.optString("finish_reason")
         )

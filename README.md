@@ -291,7 +291,7 @@ UI fields map to the JSON below; edit the file directly only for bulk migration,
 | `anthropic` | `claude-opus-4` |
 | `openai` | `gpt-4.1` |
 | `moonshot` | `kimi-k2.5` |
-| `minimax` | `MiniMax-M2.5` |
+| `minimax` | `MiniMax-M3` |
 | `ollama` | No fixed ID (`/api/tags`) |
 
 ### Config snippet: Agent model

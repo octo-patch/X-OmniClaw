@@ -51,11 +51,16 @@ data class ModelCompatConfig(
     val requiresAssistantAfterToolResult: Boolean? = null
 )
 
+object ThinkingFormat {
+    const val MINIMAX_ADAPTIVE = "minimax-adaptive"
+    const val MINIMAX_ALWAYS_ON = "minimax-always-on"
+}
+
 data class CostConfig(
     val input: Double = 0.0,
     val output: Double = 0.0,
     val cacheRead: Double = 0.0,
-    val cacheWrite: Double = 0.0
+    val cacheWrite: Double? = null
 )
 
 /**
