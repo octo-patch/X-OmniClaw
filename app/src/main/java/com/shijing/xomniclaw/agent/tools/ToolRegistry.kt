@@ -66,6 +66,7 @@ class ToolRegistry(
 
         // === Network tools ===
         register(WebFetchTool())
+        register(MiniMaxTtsTool(context = context, workspace = workspace))
 
         // === Config tools ===
         val configMethods = ConfigMethods(context)
